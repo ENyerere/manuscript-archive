@@ -32,6 +32,7 @@ jobs:
         env:
           VITE_BASE: /
           SITE_URL: ${{ vars.SITE_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install SSH key
         uses: shimataro/ssh-key-action@v2

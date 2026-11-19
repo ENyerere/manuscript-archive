@@ -40,6 +40,7 @@ jobs:
         run: npm run build
         env:
           VITE_BASE: /manuscript-archive/
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/configure-pages@v5
 

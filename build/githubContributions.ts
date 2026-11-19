@@ -39,3 +39,15 @@ export function parseContributions(html: string): ContributionData | null {
     days,
   }
 }
+
+/** CI 中拒绝发布空热力图；本地离线开发仍允许隐藏贡献区。 */
+export function resolveContributions(
+  html: string | null,
+  required: boolean,
+): ContributionData | null {
+  const contributions = html ? parseContributions(html) : null
+  if (required && !contributions) {
+    throw new Error('GitHub 贡献数据不可用：请求失败或页面结构无法解析，已中止构建。')
+  }
+  return contributions
+}

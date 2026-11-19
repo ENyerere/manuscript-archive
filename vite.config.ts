@@ -8,6 +8,7 @@ import { projectConfigs, type Project } from './src/data/projects'
 import { postsPlugin, getPosts, publishedPosts, POSTS_DIR } from './build/posts'
 import { staticPagesPlugin } from './build/staticPages'
 import { feedHtml } from './build/feedHtml'
+import { githubRequestHeaders } from './build/githubFetch'
 
 /**
  * F4 版本历史:构建期为每篇文章取 git 短 hash 与修订次数,
@@ -160,7 +161,7 @@ function githubDataPlugin(): Plugin {
    * 回退到 node:https 并跳过证书校验——仅用于公开只读数据,不影响站点安全。
    */
   async function fetchText(url: string): Promise<string | null> {
-    const headers = { 'User-Agent': 'easy-web-build', Accept: 'application/vnd.github+json' }
+    const headers = githubRequestHeaders(process.env.GITHUB_TOKEN)
     try {
       const res = await fetch(url, { headers })
       if (res.ok) return await res.text()
@@ -245,8 +246,8 @@ function githubDataPlugin(): Plugin {
 
       if (id === RESOLVED_CONTRIBUTIONS_ID) {
         const html = await fetchText(`https://github.com/users/${owner}/contributions`)
-        const { parseContributions } = await import('./build/githubContributions')
-        const contributions = html ? parseContributions(html) : null
+        const { resolveContributions } = await import('./build/githubContributions')
+        const contributions = resolveContributions(html, process.env.GITHUB_ACTIONS === 'true')
         return `export default ${JSON.stringify(contributions)}`
       }
 
