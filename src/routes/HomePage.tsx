@@ -74,12 +74,16 @@ export default function HomePage() {
     () => new Map(sortedPosts.map((p) => [p.slug, `${metaText(p)}\n${bodyIndex?.[p.slug] ?? ''}`])),
     [sortedPosts, bodyIndex],
   )
-  const hits = useMemo(() => {
-    if (!searching) return null
+  const matchedSlugs = useMemo(() => {
+    if (!searching && !activeTag) return null
     const q = trimmedQuery.toLowerCase()
-    return new Set(sortedPosts.filter((p) => haystacks.get(p.slug)?.includes(q)).map((p) => p.slug))
-  }, [sortedPosts, haystacks, searching, trimmedQuery])
-  const hitCount = hits?.size ?? 0
+    return new Set(
+      sortedPosts
+        .filter((p) => (!activeTag || p.tags.includes(activeTag)) && (!searching || haystacks.get(p.slug)?.includes(q)))
+        .map((p) => p.slug),
+    )
+  }, [sortedPosts, haystacks, searching, trimmedQuery, activeTag])
+  const hitCount = matchedSlugs?.size ?? sortedPosts.length
 
   // 「/」聚焦检索条;Esc 清空并失焦
   useEffect(() => {
@@ -102,12 +106,8 @@ export default function HomePage() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  // 标签与检索叠加:任一条件未命中即衰减
-  const isDimmed = (post: Post): boolean => {
-    if (activeTag && !post.tags.includes(activeTag)) return true
-    if (hits && !hits.has(post.slug)) return true
-    return false
-  }
+  // 统计、空态与条目衰减共用同一组组合过滤结果
+  const isDimmed = (post: Post): boolean => matchedSlugs?.has(post.slug) === false
 
   return (
     <div className="pb-8">
@@ -145,9 +145,9 @@ export default function HomePage() {
             }}
             placeholder="标题 / 摘要 / 标签 / 正文"
             autoComplete="off"
-            className="w-full max-w-sm bg-transparent font-mono text-sm text-foreground placeholder:text-muted-foreground/60 border-b border-border focus:border-foreground outline-none transition-colors pb-1"
+            className="w-full max-w-sm bg-transparent font-mono text-sm text-foreground placeholder:text-muted-foreground border-b border-border focus:border-foreground outline-none transition-colors pb-1"
           />
-          <kbd className="hidden md:inline font-mono text-[10px] text-muted-foreground/70 border border-border px-1.5 py-0.5 shrink-0">
+          <kbd className="hidden md:inline font-mono text-[10px] text-muted-foreground border border-border px-1.5 py-0.5 shrink-0">
             /
           </kbd>
         </div>
@@ -193,8 +193,8 @@ export default function HomePage() {
         {/* 文章条目:未命中条目衰减为 0.3 透明度,不移除不重排 */}
         <PostList posts={sortedPosts} isDimmed={isDimmed} />
 
-        {/* 检索无命中的明示 */}
-        {searching && hitCount === 0 && (
+        {/* 组合过滤无命中的明示 */}
+        {(searching || activeTag) && hitCount === 0 && (
           <p className="font-mono text-sm text-muted-foreground pt-8">
             未检索到相符的手稿——换个关键词试试。
           </p>

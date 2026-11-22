@@ -1,5 +1,6 @@
 import type { Post } from '@/store/postStore'
 import PostLink from './PostLink'
+import { staggerDelay } from '@/lib/stagger'
 
 interface ArchiveTimelineProps {
   archives: { year: number; posts: Post[] }[]
@@ -30,9 +31,7 @@ export default function ArchiveTimeline({ archives }: ArchiveTimelineProps) {
               <div
                 key={post.id}
                 className="animate-fade-up py-4 md:grid md:grid-cols-[7rem_1fr] md:gap-6"
-                style={{
-                  animationDelay: `calc(var(--content-delay) + ${groupIndex * 2 + index} * 100ms)`,
-                }}
+                style={{ animationDelay: staggerDelay(index, groupIndex) }}
               >
                 <span className="font-mono text-sm text-muted-foreground block mb-1 md:mb-0 md:pt-0.5">
                   {post.createdAt.slice(5, 10)}

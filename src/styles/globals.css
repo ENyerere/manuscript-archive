@@ -49,7 +49,7 @@
     --secondary-foreground: 61 61 61; /* ink-2 #3d3d3d */
 
     --muted: 242 242 242;
-    --muted-foreground: 153 153 153; /* ink-3 #999999 */
+    --muted-foreground: 115 115 115; /* ink-3 #737373 */
 
     --accent: 242 242 242;
     --accent-foreground: 10 10 10;
@@ -91,7 +91,7 @@
     --secondary-foreground: 196 196 196; /* ink-2 #c4c4c4 */
 
     --muted: 20 20 20;
-    --muted-foreground: 115 115 115; /* ink-3 #737373 */
+    --muted-foreground: 138 138 138; /* ink-3 #8a8a8a */
 
     --accent: 20 20 20;
     --accent-foreground: 250 250 250;
@@ -293,7 +293,9 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
   }
 }

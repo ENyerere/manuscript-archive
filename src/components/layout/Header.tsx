@@ -20,21 +20,50 @@ export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuVisible, setMenuVisible] = useState(false)
   const closeTimer = useRef<number | null>(null)
+  const focusTimer = useRef<number | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const skipFocusRestoreRef = useRef(false)
 
   // 关闭:先播 300ms 淡出(可见性置 false),动画结束后再卸载
   const closeMenu = () => {
     setMenuVisible(false)
     if (closeTimer.current) window.clearTimeout(closeTimer.current)
-    closeTimer.current = window.setTimeout(() => setMenuOpen(false), 300)
+    closeTimer.current = window.setTimeout(() => {
+      setMenuOpen(false)
+      closeTimer.current = null
+    }, 300)
   }
 
-  // 卸载时清理未完成的关闭定时器
+  // CSS 的 md:hidden 只负责视觉隐藏;进入桌面时必须同步卸载对话框,
+  // 立即释放滚动锁和焦点约束,且不能把焦点还给已隐藏的汉堡按钮。
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 768px)')
+    const closeAtDesktop = (matches: boolean) => {
+      if (!matches) return
+      if (focusTimer.current !== null) {
+        window.clearTimeout(focusTimer.current)
+        focusTimer.current = null
+      }
+      if (!menuOpen) return
+      skipFocusRestoreRef.current = true
+      if (closeTimer.current) window.clearTimeout(closeTimer.current)
+      closeTimer.current = null
+      setMenuVisible(false)
+      setMenuOpen(false)
+    }
+    const onChange = (event: MediaQueryListEvent) => closeAtDesktop(event.matches)
+    closeAtDesktop(media.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [menuOpen])
+
+  // 卸载时清理未完成的关闭定时器和待恢复焦点
   useEffect(() => {
     return () => {
       if (closeTimer.current) window.clearTimeout(closeTimer.current)
+      if (focusTimer.current !== null) window.clearTimeout(focusTimer.current)
     }
   }, [])
 
@@ -52,6 +81,10 @@ export default function Header() {
       setMenuVisible(false)
       return
     }
+    if (focusTimer.current !== null) {
+      window.clearTimeout(focusTimer.current)
+      focusTimer.current = null
+    }
     const raf = requestAnimationFrame(() => setMenuVisible(true))
     document.body.style.overflow = 'hidden'
     // 焦点移入对话框;卸载时还给汉堡按钮
@@ -60,7 +93,14 @@ export default function Header() {
     return () => {
       cancelAnimationFrame(raf)
       document.body.style.overflow = ''
-      trigger?.focus({ preventScroll: true })
+      // 等页头自身的 300ms visibility/opacity 过渡结束再聚焦,否则真实浏览器会拒绝。
+      if (!skipFocusRestoreRef.current) {
+        focusTimer.current = window.setTimeout(() => {
+          trigger?.focus({ preventScroll: true })
+          focusTimer.current = null
+        }, 300)
+      }
+      skipFocusRestoreRef.current = false
     }
   }, [menuOpen])
 

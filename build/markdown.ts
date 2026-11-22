@@ -9,6 +9,7 @@ import { toString } from 'hast-util-to-string'
 import type { Root, Element } from 'hast'
 import { slugifyHeading, type TocItem } from '../src/lib/toc'
 import { proseClasses, inlineCodeClass, blockCodeClass } from '../src/lib/proseClasses'
+import { getLocalImageDimensions } from './imageDimensions'
 
 export interface RenderedMarkdown {
   html: string
@@ -62,6 +63,11 @@ function rehypeProse(headings: TocItem[]) {
       if (tag === 'img') {
         node.properties.loading = 'lazy'
         node.properties.decoding = 'async'
+        const dimensions = getLocalImageDimensions(String(node.properties.src ?? ''))
+        if (dimensions) {
+          node.properties.width = dimensions.width
+          node.properties.height = dimensions.height
+        }
       }
     })
   }

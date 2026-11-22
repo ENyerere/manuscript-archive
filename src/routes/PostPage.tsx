@@ -1,10 +1,10 @@
-import { useParams, useLoaderData, Link } from 'react-router-dom'
+import { useParams, useLoaderData, Link, useLocation, useNavigate } from 'react-router-dom'
 import type { PostBody } from 'virtual:posts'
 import { usePostStore, getPostBySlug, getPosts, getSeriesPosts } from '@/store/postStore'
 import PostContent from '@/components/post/PostContent'
 import TableOfContents from '@/components/post/TableOfContents'
 import MobileToc from '@/components/post/MobileToc'
-import PostLink from '@/components/post/PostLink'
+import PostLink, { type PostNavigationState } from '@/components/post/PostLink'
 import BlurFade from '@/components/ui/BlurFade'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -19,6 +19,9 @@ export default function PostPage() {
   const tocItems = body?.headings ?? []
   useDocumentTitle(post && body ? post.title : '文章不存在')
   useNoIndex(!post || !body)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const from = (location.state as PostNavigationState | null)?.from
 
   if (!post || !body) {
     return (
@@ -55,9 +58,19 @@ export default function PostPage() {
     <div className="py-4 md:py-6 xl:grid xl:grid-cols-[1fr_minmax(0,42rem)_1fr] xl:gap-8">
       {/* 中栏:居中阅读栏(measure 约 68 字符) */}
       <div className="xl:col-start-2 w-full max-w-[42rem] mx-auto xl:mx-0">
-        {/* 返回链接:纯文字,与内容左缘对齐 */}
+        {/* 有内部来源时优先原生后退以恢复滚动;新标签页/直接访问走安全链接 */}
         <Link
-          to="/"
+          to={from ?? '/'}
+          onClick={(event) => {
+            event.preventDefault()
+            if (!from) {
+              navigate('/')
+              return
+            }
+            const historyIndex = (window.history.state as { idx?: number } | null)?.idx ?? 0
+            if (historyIndex > 0) navigate(-1)
+            else navigate(from)
+          }}
           className="inline-flex items-center gap-1.5 mb-10 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />返回

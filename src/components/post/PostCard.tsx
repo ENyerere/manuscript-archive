@@ -4,6 +4,7 @@ import type { Post } from '@/store/postStore'
 import { usePostStore, getSeriesInfo } from '@/store/postStore'
 import PostLink from './PostLink'
 import Highlighter from '@/components/ui/Highlighter'
+import { staggerDelay } from '@/lib/stagger'
 
 /** 系列序号的中文表述:其一 / 其二 / … */
 const CN_NUMERALS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
@@ -40,7 +41,7 @@ export default function PostCard({ post, index, dimmed = false }: PostCardProps)
     <div className={`transition-opacity duration-300 ${dimmed ? 'opacity-30' : ''}`}>
       <div
         className="animate-fade-up py-6 md:py-7 md:grid md:grid-cols-[7rem_1fr] md:gap-6 md:odd:ml-8"
-        style={{ animationDelay: `calc(var(--content-delay) + ${index} * 100ms)` }}
+        style={{ animationDelay: staggerDelay(index) }}
       >
         {/* 等宽元数据栏:日期 */}
         <div className="font-mono text-sm text-muted-foreground mb-1.5 md:mb-0 md:pt-1">
