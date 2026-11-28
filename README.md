@@ -57,4 +57,4 @@ push main 触发双路部署(GitHub Actions):
 - **主站** <https://yshenyi.ink/> —— 阿里云 + Caddy(`.github/workflows/deploy-server.yml`)
 - **镜像** <https://enyerere.github.io/manuscript-archive/> —— GitHub Pages(`.github/workflows/deploy.yml`)
 
-每周一 03:17 UTC 定时重建,刷新关于页的 GitHub 项目与语言数据,无需 push 代码。
+两个部署工作流每天定时重建(Pages 03:17 UTC,主站 03:37 UTC),刷新关于页的 GitHub 项目、语言与贡献数据,无需 push 代码。

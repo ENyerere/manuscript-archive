@@ -3,6 +3,9 @@ name: Deploy to Aliyun Server
 on:
   push:
     branches: [main]
+  # 每天 03:37 UTC 定时重建:刷新关于页的 GitHub 项目、语言与贡献数据
+  schedule:
+    - cron: '37 3 * * *'
   workflow_dispatch:
 
 concurrency:

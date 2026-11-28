@@ -21,7 +21,7 @@ web
 ## Operating Context
 
 - 阅读场景:桌面端与移动端并存,长文阅读为主;iOS Safari 是重要且已踩过坑的平台(View Transitions 需禁用,降级方案详见 DESIGN.md)。
-- 部署形态:静态站点,双端发布——主站 https://yshenyi.ink/(阿里云 + Caddy,已 ICP 备案)与 GitHub Pages 镜像 https://enyerere.github.io/manuscript-archive/;push main 即经 CI 构建同步,另每周一 03:17 UTC 定时重建刷新关于页 GitHub 数据。
+- 部署形态:静态站点,双端发布——主站 https://yshenyi.ink/(阿里云 + Caddy,已 ICP 备案)与 GitHub Pages 镜像 https://enyerere.github.io/manuscript-archive/;push main 即经 CI 构建同步,两个部署工作流另于每天 03:17 UTC(Pages)与 03:37 UTC(主站)定时重建,刷新关于页 GitHub 数据。
 - 写作流程:文章即 `.md` 文件,写作即提交,构建期渲染为静态页。
 
 ## Capabilities and Constraints
@@ -89,7 +89,7 @@ web
 - **SPA 深链接兜底**:`public/404.html` 编码 + `index.html` 解码脚本回退;`pathSegmentsToKeep` 构建期按 base 段数自动改写;路由 `basename` 取 `BASE_URL`
 - **正文管线**:Markdown 在构建期渲染为 HTML(`build/markdown.ts`,含代码高亮与标题锚点),客户端不再携带 Markdown 解析器;正文按篇拆 chunk,检索正文索引首次检索时才下载
 - **构建期注入**:文章 git 版本(virtual:post-revisions,checkout 需 `fetch-depth: 0`)、`dist/feed.xml`(RSS 2.0,最新 20 篇已发布文章,`content:encoded` 输出全文)、GitHub 活数据(virtual:github-projects / virtual:github-languages,API 失败降级为配置信息,构建不中断)
-- **定时重建**:每周一 03:17 UTC 触发,刷新关于页的 GitHub 项目与语言数据,无需 push 代码
+- **定时重建**:Pages 每天 03:17 UTC、主站每天 03:37 UTC 触发,刷新关于页的 GitHub 项目、语言与贡献数据,无需 push 代码
 - **软 404 治理**:静态托管对无效路径恒返回 200;404 分支(NotFound / 无效标签 / 无效文章 / 无效系列)渲染时注入 `<meta name="robots" content="noindex, nofollow">`(`useNoIndex`),离开页面自动移除
 - **韧性约定**:`index.html` 内联脚本在首帧绘制前按 localStorage / 系统偏好加 dark class,防深色用户闪白;带 hash 的 chunk 加载失败自动刷新一次(`chunkReload`),仍失败显示 RouteError 页
 

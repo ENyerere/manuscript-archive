@@ -3,9 +3,9 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
-  # 每周一 03:17 UTC 定时重建:刷新关于页的 GitHub 项目活数据
+  # 每天 03:17 UTC 定时重建:刷新关于页的 GitHub 项目、语言与贡献数据
   schedule:
-    - cron: '17 3 * * 1'
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:
