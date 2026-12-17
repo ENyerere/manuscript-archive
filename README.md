@@ -3,7 +3,7 @@
 个人博客——技术笔记、项目总结与个人随笔。线上:<https://yshenyi.ink/>
 
 - 技术栈:React 18 + TypeScript + Vite + React Router 7 + Tailwind CSS + Zustand(少量 shadcn/ui 组件,皮肤按设计系统重写)
-- 设计文档:见 [PRODUCT.md](PRODUCT.md)(「手稿档案」风格:单色 ink/paper、hairline、YAML 元数据块)
+- 设计文档:见 [PRODUCT.md](docs/PRODUCT.md)(「手稿档案」风格:单色 ink/paper、hairline、YAML 元数据块)
 
 ## 常用命令
 
