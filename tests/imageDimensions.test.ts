@@ -1,42 +1,88 @@
-import { describe, expect, it } from 'vitest'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getLocalImageDimensions } from '../build/imageDimensions'
 import { renderMarkdown } from '../build/markdown'
-import { loadPosts } from '../build/posts'
 
-const relative = '../post-assets/computer-organization-memory-review/01-dram-cell.webp'
+const pixel = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL9WQAAAABJRU5ErkJggg==',
+  'base64',
+)
 
-describe('构建期图片尺寸', () => {
-  it('读取 public 中文章相对 WebP 的真实尺寸', () => {
-    expect(getLocalImageDimensions(relative)).toEqual({ width: 858, height: 551 })
+let tempRoot: string
+let publicRoot: string
+
+beforeEach(() => {
+  tempRoot = mkdtempSync(join(tmpdir(), 'easy-web-images-'))
+  publicRoot = join(tempRoot, 'public')
+  mkdirSync(join(publicRoot, 'post-assets'), { recursive: true })
+  mkdirSync(join(publicRoot, 'posts'), { recursive: true })
+  writeFileSync(join(publicRoot, 'post-assets', 'pixel.png'), pixel)
+  writeFileSync(join(publicRoot, 'post-assets', '尺寸 一.png'), pixel)
+  writeFileSync(join(publicRoot, 'posts', 'relative.png'), pixel)
+  writeFileSync(join(publicRoot, 'broken.png'), 'not an image')
+  // 越界目标必须真实存在且图片有效，才能证明测试命中的是目录边界检查。
+  writeFileSync(join(tempRoot, 'outside.png'), pixel)
+  vi.spyOn(process, 'cwd').mockReturnValue(tempRoot)
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  rmSync(tempRoot, { recursive: true, force: true })
+})
+
+describe('构建期图片尺寸（隔离文件系统）', () => {
+  it('读取根相对、文章相对及带 query/hash 的本地图片', () => {
+    expect(getLocalImageDimensions('/post-assets/pixel.png')).toEqual({ width: 1, height: 1 })
+    expect(getLocalImageDimensions('../post-assets/pixel.png')).toEqual({ width: 1, height: 1 })
+    expect(getLocalImageDimensions('relative.png')).toEqual({ width: 1, height: 1 })
+    expect(getLocalImageDimensions('/post-assets/pixel.png?v=2#preview')).toEqual({ width: 1, height: 1 })
   })
 
-  it('支持根相对资源，拒绝远程、缺失与越界路径', () => {
-    expect(getLocalImageDimensions('/post-assets/computer-organization-memory-review/01-dram-cell.webp')).toEqual({ width: 858, height: 551 })
-    expect(getLocalImageDimensions('https://example.com/a.webp')).toBeNull()
-    expect(getLocalImageDimensions('../post-assets/missing.webp')).toBeNull()
-    expect(getLocalImageDimensions('/../../package.json')).toBeNull()
+  it('解码编码空格与中文文件名', () => {
+    const src = `../post-assets/${encodeURIComponent('尺寸 一.png')}`
+    expect(getLocalImageDimensions(src)).toEqual({ width: 1, height: 1 })
   })
 
-  it('Markdown 输出尺寸但保留原始 src、懒加载与远程图片', () => {
-    const local = renderMarkdown(`![DRAM](${relative})`).html
-    expect(local).toContain(`src="${relative}"`)
-    expect(local).toContain('width="858"')
-    expect(local).toContain('height="551"')
-    expect(local).toContain('loading="lazy"')
-    expect(local).toContain('decoding="async"')
-
-    const remote = renderMarkdown('![远程](https://example.com/a.webp)').html
-    expect(remote).not.toContain('width=')
-    expect(remote).not.toContain('height=')
+  it('拒绝 https、协议相对、缺失与损坏图片', () => {
+    expect(getLocalImageDimensions('https://example.com/a.png')).toBeNull()
+    expect(getLocalImageDimensions('//example.com/a.png')).toBeNull()
+    expect(getLocalImageDimensions('../post-assets/missing.png')).toBeNull()
+    expect(getLocalImageDimensions('/broken.png')).toBeNull()
   })
 
-  it('当前主存储器文章的 14 张图片全部具有尺寸', () => {
-    const post = loadPosts().find((item) => item.slug === 'computer-organization-memory-review')
-    const images = post?.html.match(/<img\b[^>]*>/g) ?? []
-    expect(images).toHaveLength(14)
-    for (const image of images) {
-      expect(image).toMatch(/\swidth="\d+"/)
-      expect(image).toMatch(/\sheight="\d+"/)
-    }
+  it('解码后越界时即使外部 PNG 真实有效也返回空值', () => {
+    expect(existsSync(join(tempRoot, 'outside.png'))).toBe(true)
+    expect(getLocalImageDimensions('/%2e%2e%2foutside.png')).toBeNull()
+    expect(getLocalImageDimensions('/%2e%2e%5coutside.png')).toBeNull()
+  })
+
+  it('Markdown 保留原始 src，写入数值尺寸、懒加载和异步解码', () => {
+    const src = '../post-assets/pixel.png?v=2#preview'
+    const { html } = renderMarkdown(`![像素](${src})`)
+    expect(html).toContain(`src="${src}"`)
+    expect(html).toContain('width="1"')
+    expect(html).toContain('height="1"')
+    expect(html).toContain('loading="lazy"')
+    expect(html).toContain('decoding="async"')
+  })
+
+  it('子路径部署不重写有效的文章相对 src', () => {
+    const src = 'relative.png'
+    const { html } = renderMarkdown(`![相对](${src})`)
+    expect(html).toContain(`src="${src}"`)
+    expect(html).toContain('width="1"')
+    expect(html).toContain('height="1"')
+  })
+
+  it('远程图片不写尺寸且构建期不发请求', () => {
+    const request = vi.fn()
+    vi.stubGlobal('fetch', request)
+    const { html } = renderMarkdown('![远程](https://example.com/a.png)\n\n![协议相对](//example.com/b.png)')
+    expect(html).not.toContain('width=')
+    expect(html).not.toContain('height=')
+    expect(request).not.toHaveBeenCalled()
   })
 })

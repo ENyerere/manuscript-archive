@@ -25,6 +25,7 @@ export default function Header() {
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const skipFocusRestoreRef = useRef(false)
+  const mountedRef = useRef(false)
 
   // 关闭:先播 300ms 淡出(可见性置 false),动画结束后再卸载
   const closeMenu = () => {
@@ -61,7 +62,9 @@ export default function Header() {
 
   // 卸载时清理未完成的关闭定时器和待恢复焦点
   useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
       if (closeTimer.current) window.clearTimeout(closeTimer.current)
       if (focusTimer.current !== null) window.clearTimeout(focusTimer.current)
     }
@@ -94,7 +97,7 @@ export default function Header() {
       cancelAnimationFrame(raf)
       document.body.style.overflow = ''
       // 等页头自身的 300ms visibility/opacity 过渡结束再聚焦,否则真实浏览器会拒绝。
-      if (!skipFocusRestoreRef.current) {
+      if (mountedRef.current && !skipFocusRestoreRef.current) {
         focusTimer.current = window.setTimeout(() => {
           trigger?.focus({ preventScroll: true })
           focusTimer.current = null

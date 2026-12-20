@@ -32,7 +32,9 @@ function SourcePage() {
   return <PostLink slug="a" query={params.get('q') ?? undefined}>打开文章</PostLink>
 }
 
-function makeRouter(entry: string) {
+type RouterEntry = string | { pathname: string; state?: { from: string } }
+
+function makeRouter(entry: RouterEntry | RouterEntry[], initialIndex?: number) {
   return createMemoryRouter([
     { path: '/', element: <SourcePage /> },
     { path: '/archives', element: <SourcePage /> },
@@ -43,10 +45,20 @@ function makeRouter(entry: string) {
       hydrateFallbackElement: <div />,
       loader: () => ({ html: '<p>正文</p>', headings: [] }),
     },
-  ], { initialEntries: [entry] })
+  ], { initialEntries: Array.isArray(entry) ? entry : [entry], initialIndex })
+}
+
+function makeSourcedArticleRouter(from = '/?q=DRAM&tag=前端') {
+  return makeRouter([from, { pathname: '/posts/a', state: { from } }], 1)
 }
 
 beforeEach(() => {
+  // 修饰键测试故意不取消默认点击；jsdom 只会报告无法真实导航，过滤这一条环境噪声。
+  const consoleError = console.error
+  vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+    if (String(args[0]).includes('Not implemented: navigation to another Document')) return
+    consoleError(...args)
+  })
   // Node 24 的 undici Request 与 jsdom AbortSignal 品牌不同；路由测试只消费 GET URL/ signal。
   class ClientRequest {
     url: string
@@ -64,7 +76,9 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 describe('文章来源返回', () => {
@@ -83,6 +97,52 @@ describe('文章来源返回', () => {
       expect(router.state.location.pathname).toBe(pathname)
       expect(router.state.location.search).toBe(search)
     })
+  })
+
+  it.each([
+    ['Ctrl', { ctrlKey: true }],
+    ['Meta', { metaKey: true }],
+    ['Shift', { shiftKey: true }],
+    ['Alt', { altKey: true }],
+  ])('%s 点击保留浏览器默认行为且不导航当前页', async (_name, modifiers) => {
+    const router = makeSourcedArticleRouter()
+    render(<RouterProvider router={router} />)
+    await screen.findByRole('heading', { name: '文章标题' })
+
+    const notCancelled = fireEvent.click(screen.getByRole('link', { name: '返回' }), modifiers)
+    expect(notCancelled).toBe(true)
+    expect(router.state.location.pathname).toBe('/posts/a')
+  })
+
+  // MemoryRouter 只能验证分支选择；真实历史、滚动恢复和新标签页行为由浏览器验证。
+  it('真实历史索引大于 0 时选择后退分支并产生 POP', async () => {
+    const from = '/?q=DRAM&tag=前端'
+    const router = makeSourcedArticleRouter(from)
+    vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx: 1 })
+    render(<RouterProvider router={router} />)
+    await screen.findByRole('heading', { name: '文章标题' })
+    const navigate = vi.spyOn(router, 'navigate')
+
+    fireEvent.click(screen.getByRole('link', { name: '返回' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(navigate.mock.calls[0]?.[0]).toBe(-1)
+    expect(router.state.historyAction).toBe('POP')
+    expect(router.state.location.search).toBe('?q=DRAM&tag=前端')
+  })
+
+  it('真实历史索引为 0 时选择安全链接分支并产生 PUSH', async () => {
+    const from = '/?q=DRAM&tag=前端'
+    const router = makeSourcedArticleRouter(from)
+    vi.spyOn(window.history, 'state', 'get').mockReturnValue({ idx: 0 })
+    render(<RouterProvider router={router} />)
+    await screen.findByRole('heading', { name: '文章标题' })
+    const navigate = vi.spyOn(router, 'navigate')
+
+    fireEvent.click(screen.getByRole('link', { name: '返回' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(navigate.mock.calls[0]?.[0]).toBe(from)
+    expect(router.state.historyAction).toBe('PUSH')
+    expect(router.state.location.search).toBe('?q=DRAM&tag=前端')
   })
 
   it('直接打开文章时安全返回首页', async () => {

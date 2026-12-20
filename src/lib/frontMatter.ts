@@ -22,7 +22,12 @@ const LIST_ITEM_RE = /^\s+-\s+(.+)$/
 const KEY_VALUE_RE = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/
 
 function parseScalar(raw: string): unknown {
-  const t = raw.trim()
+  // 模板在值后用空格和 # 标注说明；引号内的 # 属于正文。
+  const value = raw.trim()
+  const quoted = /^("[^"]*"|'[^']*')\s+#/.exec(value)
+  const t = quoted?.[1] ?? (value.startsWith('"') || value.startsWith("'")
+    ? value
+    : value.replace(/\s+#.*$/, ''))
   if (t === 'true') return true
   if (t === 'false') return false
   if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t)

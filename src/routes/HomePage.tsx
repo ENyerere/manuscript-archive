@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import PostLink from '@/components/post/PostLink'
 import { useSearchParams } from 'react-router-dom'
 import { usePostStore, getPosts, getAllTags } from '@/store/postStore'
 import type { Post } from '@/store/postStore'
@@ -85,21 +86,15 @@ export default function HomePage() {
   }, [sortedPosts, haystacks, searching, trimmedQuery, activeTag])
   const hitCount = matchedSlugs?.size ?? sortedPosts.length
 
-  // 「/」聚焦检索条;Esc 清空并失焦
+  // 「/」聚焦检索条;Esc 由当前输入框处理,避免闭包保留旧查询参数
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
       const typing =
         target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
-      if (e.key === '/' && !typing) {
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault()
         searchRef.current?.focus()
-      }
-      // 组字期间的 Esc 留给输入法取消候选,不要清空输入框
-      if (e.key === 'Escape' && target === searchRef.current && !e.isComposing) {
-        setInputValue('')
-        setQuery('')
-        searchRef.current?.blur()
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -110,54 +105,72 @@ export default function HomePage() {
   const isDimmed = (post: Post): boolean => matchedSlugs?.has(post.slug) === false
 
   return (
-    <div className="pb-8">
-      {/* 3px 粗规则线:页头与内容区之间的全站签名分隔(索引页专用) */}
-      <div className="h-[3px] bg-foreground" aria-hidden="true" />
-
-      <div className="pt-10 md:pt-16">
-        {/* 检索条:hairline 底线输入,「/」快捷聚焦 */}
-        <div className="flex items-baseline gap-3 mb-8">
-          <label
-            htmlFor="post-search"
-            className="font-mono text-xs text-muted-foreground tracking-[0.08em] shrink-0"
-          >
-            检索
-          </label>
-          <input
-            id="post-search"
-            ref={searchRef}
-            type="text"
-            value={inputValue}
-            onFocus={requestIndex}
-            onChange={(e) => {
-              const value = e.target.value
-              setInputValue(value)
-              // 上屏(change 发生于组字结束后)才提交 URL;Chrome 组字末段
-              // compositionend 先于最后一个 input 事件,两路都提交以保证覆盖
-              if (!(e.nativeEvent as InputEvent).isComposing) commitQuery(value)
-            }}
-            onCompositionStart={() => {
-              composingRef.current = true
-            }}
-            onCompositionEnd={(e) => {
-              composingRef.current = false
-              commitQuery(e.currentTarget.value)
-            }}
-            placeholder="标题 / 摘要 / 标签 / 正文"
-            autoComplete="off"
-            className="w-full max-w-sm bg-transparent font-mono text-sm text-foreground placeholder:text-muted-foreground border-b border-border focus:border-foreground outline-none transition-colors pb-1"
-          />
-          <kbd className="hidden md:inline font-mono text-[10px] text-muted-foreground border border-border px-1.5 py-0.5 shrink-0">
-            /
-          </kbd>
+    <div className="border-t-[3px] border-foreground pt-10 md:pt-16 pb-8">
+      <section className="mb-7 md:mb-12" aria-labelledby="now-title">
+        <h1 id="now-title" className="font-mono text-xs tracking-[0.08em] text-muted-foreground uppercase mb-3">近况 / Now</h1>
+        <div className="text-[15px] leading-[1.75] text-foreground/90">
+          <p>最近在复习计算机组成原理。</p>
+          <p>本来只想弄懂 DRAM 怎么刷新，结果写成了
+            <PostLink slug="computer-organization-memory-review" className="whitespace-nowrap underline underline-offset-4">一篇笔记</PostLink>。
+          </p>
         </div>
+      </section>
 
-        {/* 档案统计行:检索时切换为命中统计;aria-live 让读屏播报过滤结果变化 */}
-        <p role="status" aria-live="polite" className="font-mono text-xs text-muted-foreground tracking-[0.08em] mb-8">
-          {searching
-            ? `检索「${trimmedQuery}」· 命中 ${hitCount} / ${sortedPosts.length} 篇`
-            : `共 ${sortedPosts.length} 篇手稿 · ${tags.length} 个标签`}
-        </p>
+      <div>
+        <div className="flex flex-col gap-4 mb-8 md:flex-row md:items-center md:gap-6">
+          <p role="status" aria-live="polite" className="font-mono text-xs text-muted-foreground tracking-[0.08em] break-words min-w-0">
+            {searching
+              ? `检索「${trimmedQuery}」· 命中 ${hitCount} / ${sortedPosts.length} 篇`
+              : `共 ${sortedPosts.length} 篇手稿 · ${tags.length} 个标签`}
+          </p>
+          <div aria-hidden="true" className="hidden lg:flex shrink-0 ml-auto items-center gap-4 text-foreground/70">
+            <span className="pen-note text-2xl -rotate-3">press / to search</span>
+            <svg width="42" height="18" viewBox="0 0 42 18" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+              <path d="M2 6 Q18 11 39 8 M32 2 L40 8 L32 15" />
+            </svg>
+          </div>
+          <div className="flex items-baseline gap-3 md:ml-auto lg:ml-0 md:w-[28.25rem] md:shrink-0">
+            <label htmlFor="post-search" className="font-mono text-xs text-muted-foreground tracking-[0.08em] shrink-0">
+              检索
+            </label>
+            <input
+              id="post-search"
+              ref={searchRef}
+              type="text"
+              value={inputValue}
+              onFocus={requestIndex}
+              onChange={(e) => {
+                const value = e.target.value
+                setInputValue(value)
+                // 上屏(change 发生于组字结束后)才提交 URL;Chrome 组字末段
+                // compositionend 先于最后一个 input 事件,两路都提交以保证覆盖
+                if (!(e.nativeEvent as InputEvent).isComposing) commitQuery(value)
+              }}
+              onKeyDown={(e) => {
+                // 组字期间的 Esc 留给输入法取消候选,不要清空输入框
+                if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+                setInputValue('')
+                setQuery('')
+                e.currentTarget.blur()
+              }}
+              onCompositionStart={() => {
+                composingRef.current = true
+              }}
+              onCompositionEnd={(e) => {
+                composingRef.current = false
+                commitQuery(e.currentTarget.value)
+              }}
+              aria-label="检索文章"
+              placeholder="标题 / 摘要 / 标签 / 正文"
+              enterKeyHint="search"
+              autoComplete="off"
+              className="min-w-0 flex-1 max-w-sm bg-transparent font-mono text-sm text-foreground placeholder:text-muted-foreground placeholder:select-none border-b border-border focus:border-foreground outline-none transition-colors pb-1"
+            />
+            <kbd className="hidden md:inline font-mono text-[10px] text-muted-foreground border border-border px-1.5 py-0.5 shrink-0">
+              /
+            </kbd>
+          </div>
+        </div>
 
         {/* 标签过滤器:bracket 约定,激活态用 > < 包裹 */}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mb-10" role="group" aria-label="按标签过滤">

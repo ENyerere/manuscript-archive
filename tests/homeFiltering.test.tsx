@@ -44,6 +44,23 @@ function renderHome(entry: string) {
 afterEach(cleanup)
 
 describe('首页组合筛选', () => {
+  it('按 / 聚焦检索框，默认展示文章详情', async () => {
+    renderHome('/')
+    fireEvent.keyDown(window, { key: '/' })
+    expect(document.activeElement).toBe(screen.getByRole('textbox'))
+    expect(screen.getByRole('link', { name: '前端' }).getAttribute('href')).toBe('/tags/' + encodeURIComponent('前端'))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('共 2 篇手稿'))
+  })
+
+  it('搜索提示禁止选择，但输入框本身保留文本选择能力', () => {
+    renderHome('/')
+    const input = screen.getByRole('textbox')
+    const classes = input.className.split(/\s+/)
+
+    expect(classes).toContain('placeholder:select-none')
+    expect(classes).not.toContain('select-none')
+  })
+
   it('标签与关键词零命中时，统计、衰减和空结果提示一致', async () => {
     renderHome('/?tag=前端')
     const input = screen.getByRole('textbox')
@@ -78,5 +95,66 @@ describe('首页组合筛选', () => {
       expect(params.get('tag')).toBe('前端')
     })
     expect(screen.getByRole('button', { name: '前端' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('从首页选择标签并输入后，Esc 保留最新标签和其他参数', async () => {
+    renderHome('/?from=share')
+    const input = screen.getByRole('textbox')
+    fireEvent.click(screen.getByRole('button', { name: '前端' }))
+    fireEvent.change(input, { target: { value: 'DRAM' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    await waitFor(() => {
+      const params = new URLSearchParams(screen.getByTestId('location').textContent)
+      expect(params.get('q')).toBeNull()
+      expect(params.get('tag')).toBe('前端')
+      expect(params.get('from')).toBe('share')
+    })
+    expect((input as HTMLInputElement).value).toBe('')
+    expect(document.activeElement).not.toBe(input)
+  })
+
+  it('切换标签后，Esc 不回退到首次渲染的标签', async () => {
+    renderHome('/?tag=前端')
+    const input = screen.getByRole('textbox')
+    fireEvent.click(screen.getByRole('button', { name: '计组' }))
+    fireEvent.change(input, { target: { value: 'DRAM' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    await waitFor(() => {
+      const params = new URLSearchParams(screen.getByTestId('location').textContent)
+      expect(params.get('q')).toBeNull()
+      expect(params.get('tag')).toBe('计组')
+    })
+    expect(screen.getByRole('button', { name: '计组' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('取消标签后，Esc 不恢复旧标签', async () => {
+    renderHome('/?tag=前端')
+    const input = screen.getByRole('textbox')
+    fireEvent.click(screen.getByRole('button', { name: '前端' }))
+    fireEvent.change(input, { target: { value: 'DRAM' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    await waitFor(() => {
+      const params = new URLSearchParams(screen.getByTestId('location').textContent)
+      expect(params.get('q')).toBeNull()
+      expect(params.get('tag')).toBeNull()
+    })
+    expect(screen.getByRole('button', { name: '全部' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('中文组字期间的 Esc 不清空输入或查询参数', () => {
+    renderHome('/?tag=前端&q=主存')
+    const input = screen.getByRole('textbox')
+    input.focus()
+    fireEvent.compositionStart(input)
+    fireEvent.keyDown(input, { key: 'Escape', isComposing: true })
+
+    expect((input as HTMLInputElement).value).toBe('主存')
+    expect(document.activeElement).toBe(input)
+    const params = new URLSearchParams(screen.getByTestId('location').textContent)
+    expect(params.get('q')).toBe('主存')
+    expect(params.get('tag')).toBe('前端')
   })
 })

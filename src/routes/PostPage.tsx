@@ -62,6 +62,13 @@ export default function PostPage() {
         <Link
           to={from ?? '/'}
           onClick={(event) => {
+            if (
+              event.button !== 0 ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey
+            ) return
             event.preventDefault()
             if (!from) {
               navigate('/')

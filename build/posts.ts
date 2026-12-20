@@ -126,7 +126,7 @@ export function postsPlugin(): Plugin {
       const posts = getPosts()
 
       if (key === POSTS_ID) {
-        const meta = posts.map(({ html: _html, headings: _headings, text: _text, ...rest }) => rest)
+        const meta = posts.filter((post) => post.published).map(({ html: _html, headings: _headings, text: _text, ...rest }) => rest)
         // 未发布文章不生成正文 chunk,草稿内容不会进入产物
         const loaders = posts
           .filter((p) => p.published)

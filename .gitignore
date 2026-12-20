@@ -52,3 +52,8 @@ deploy/ci_deploy_key
 
 # Temp screenshots / scratch
 .tmp/
+
+# Local agent / editor metadata
+.kimi-attachments/
+.kimi-backups/
+.obsidian/

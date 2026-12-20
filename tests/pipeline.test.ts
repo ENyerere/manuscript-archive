@@ -9,6 +9,17 @@ import { loadPosts, publishedPosts } from '../build/posts'
  */
 
 describe('parseFrontMatter', () => {
+  it('识别模板中带行尾注释的草稿、标签和日期，保留引号内的井号', () => {
+    const { data } = parseFrontMatter(`---
+title: "笔记 #1"  # 标题
+tags: [随笔]     # 标签
+createdAt: 2026-11-28  # 日期
+published: false  # 草稿
+---
+正文`)
+    expect(data).toEqual({ title: '笔记 #1', tags: ['随笔'], createdAt: '2026-11-28', published: false })
+  })
+
   it('解析标量并保留类型', () => {
     const { data, body } = parseFrontMatter('---\ntitle: 测试\ncount: 3\ndraft: false\n---\n正文')
     expect(data.title).toBe('测试')
